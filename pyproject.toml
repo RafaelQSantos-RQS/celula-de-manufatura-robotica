@@ -1,0 +1,9 @@
+[project]
+name = "celula-de-manufatura-robotica"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "simpleai>=0.8.3",
+]

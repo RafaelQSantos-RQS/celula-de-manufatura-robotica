@@ -1,0 +1,45 @@
+{
+  "nome": "Instância 3 - Alta",
+  "n_robos": 4,
+  "n_estacoes": 4,
+  "n_itens": 4,
+  "tarefas_por_item": 4,
+  "robos": [
+    {"id": "R1", "capacidades": ["soldagem", "montagem"]},
+    {"id": "R2", "capacidades": ["montagem", "inspecao"]},
+    {"id": "R3", "capacidades": ["soldagem", "embalagem"]},
+    {"id": "R4", "capacidades": ["inspecao", "embalagem"]}
+  ],
+  "estacoes": [
+    {"id": "E1", "tipo": "pintura", "capacidades": ["pintura"]},
+    {"id": "E2", "tipo": "teste", "capacidades": ["teste"]},
+    {"id": "E3", "tipo": "embalagem", "capacidades": ["embalagem"]},
+    {"id": "E4", "tipo": "pintura2", "capacidades": ["pintura"]}
+  ],
+  "itens": [
+    {"id": 1, "tarefas": ["soldagem", "pintura", "teste", "embalagem"]},
+    {"id": 2, "tarefas": ["soldagem", "pintura", "teste", "embalagem"]},
+    {"id": 3, "tarefas": ["soldagem", "pintura", "teste", "embalagem"]},
+    {"id": 4, "tarefas": ["soldagem", "pintura", "teste", "embalagem"]}
+  ],
+  "tempos_execucao": {
+    "R1": {"soldagem": 5, "montagem": 3},
+    "R2": {"montagem": 4, "inspecao": 2},
+    "R3": {"soldagem": 6, "embalagem": 3},
+    "R4": {"inspecao": 3, "embalagem": 4},
+    "E1": {"pintura": 4},
+    "E2": {"teste": 2},
+    "E3": {"embalagem": 3},
+    "E4": {"pintura": 5}
+  },
+  "tempos_transporte": {
+    "R1": {"E1": 2, "E2": 2, "E3": 3, "E4": 2},
+    "R2": {"E1": 2, "E2": 2, "E3": 3, "E4": 2},
+    "R3": {"E1": 2, "E2": 2, "E3": 2, "E4": 3},
+    "R4": {"E1": 2, "E2": 2, "E3": 2, "E4": 3},
+    "E1": {"R1": 2, "R2": 2, "R3": 2, "R4": 2, "E2": 1, "E3": 2, "E4": 1},
+    "E2": {"R1": 2, "R2": 2, "R3": 2, "R4": 2, "E1": 1, "E3": 2, "E4": 2},
+    "E3": {"R1": 3, "R2": 3, "R3": 2, "R4": 2, "E1": 2, "E2": 2, "E4": 1},
+    "E4": {"R1": 2, "R2": 2, "R3": 3, "R4": 3, "E1": 1, "E2": 2, "E3": 1}
+  }
+}

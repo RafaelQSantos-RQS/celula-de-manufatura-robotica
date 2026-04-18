@@ -1,0 +1,20 @@
+version = 1
+revision = 3
+requires-python = ">=3.10"
+
+[[package]]
+name = "celula-de-manufatura-robotica"
+version = "0.1.0"
+source = { virtual = "." }
+dependencies = [
+    { name = "simpleai" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "simpleai", specifier = ">=0.8.3" }]
+
+[[package]]
+name = "simpleai"
+version = "0.8.3"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/5b/72/21df695c712fa783ab3db653cca0853b045356731587f929a0c46ae67856/simpleai-0.8.3.tar.gz", hash = "sha256:1d5be7a00f1f42ed86683019262acbb14e6eca1ed92ce7d7fdf932838d3742e5", size = 94375, upload-time = "2021-09-02T21:05:32.422Z" }
