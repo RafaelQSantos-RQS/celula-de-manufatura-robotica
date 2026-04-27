@@ -1,12 +1,17 @@
 """
 Comparador de algoritmos de busca para o problema de manufatura.
 Executa múltiplos algoritmos e coleta métricas.
+
+Visualização (tabela/estatísticas/gráficos) vive em `dashboard.py` e é
+reexportada aqui para compatibilidade com chamadas históricas a
+`from comparador import ler_resultados, mostrar_tabela, mostrar_estatisticas`.
 """
-import csv
+import math
+import signal
 import time
 import tracemalloc
-from typing import Dict, Any, List, Optional
-from dataclasses import dataclass, field
+from typing import Dict, List, Optional
+from dataclasses import dataclass
 
 from simpleai.search import (
     breadth_first,
@@ -17,24 +22,29 @@ from simpleai.search import (
 )
 from simpleai.search.viewers import BaseViewer
 
-from problema import ProblemaManufatura, Instancia, Estado
+from problema import ProblemaManufatura, Instancia
+from dashboard import ler_resultados, mostrar_tabela, mostrar_estatisticas  # noqa: F401
 
 
-def ler_resultados(caminho_csv: str) -> List[Dict]:
-    """Lê resultados do arquivo CSV."""
-    resultados = []
+class _ContadorViewer(BaseViewer):
+    """BaseViewer com contagem de nós expandidos e gerados.
 
-    with open(caminho_csv, 'r') as f:
-        reader = csv.DictReader(f)
-        for linha in reader:
-            linha['makespan'] = float(linha['makespan']) if linha['makespan'] else None
-            linha['tempo_cpu'] = float(linha['tempo_cpu'])
-            linha['nos_expandidos'] = int(linha['nos_expandidos'])
-            linha['profundidade'] = int(linha['profundidade'])
-            linha['nos_gerados'] = int(linha['nos_gerados'])
-            resultados.append(linha)
+    O BaseViewer padrão do simpleai 0.8.3 só expõe max_fringe_size,
+    visited_nodes e iterations em stats. Esta subclasse intercepta
+    handle_expanded para alimentar duas métricas adicionais, alinhadas
+    com a contagem usada no exemplo da aula
+    (Exemplos-Aula-IA/Busca/exemplo_oito_rainhas.py).
+    """
 
-    return resultados
+    def __init__(self):
+        super().__init__()
+        self.stats["expanded_nodes"] = 0
+        self.stats["generated_nodes"] = 0
+
+    def handle_expanded(self, nodes, successors):
+        super().handle_expanded(nodes, successors)
+        self.stats["expanded_nodes"] += len(nodes)
+        self.stats["generated_nodes"] += sum(len(s) for s in successors)
 
 
 @dataclass
@@ -60,51 +70,79 @@ ALGORITMOS = {
 }
 
 
+def _armar_alarme(timeout_segundos: Optional[float]):
+    """
+    Arma um SIGALRM para interromper a busca em `timeout_segundos`.
+    Retorna o handler antigo (ou None quando sem timeout). Unix-only.
+    """
+    if timeout_segundos is None or timeout_segundos <= 0:
+        return None
+
+    def _handler(signum, frame):
+        raise TimeoutError(f"timeout {timeout_segundos:g}s")
+
+    handler_antigo = signal.signal(signal.SIGALRM, _handler)
+    signal.alarm(max(1, int(math.ceil(timeout_segundos))))
+    return handler_antigo
+
+
+def _desarmar_alarme(handler_antigo) -> None:
+    if handler_antigo is None:
+        return
+    signal.alarm(0)
+    signal.signal(signal.SIGALRM, handler_antigo)
+
+
 def executar_algoritmo(
     problema: ProblemaManufatura,
     nome_algoritmo: str,
     nome_instancia: str,
-    verbose: bool = False
+    verbose: bool = False,
+    timeout_segundos: Optional[float] = None,
 ) -> Resultado:
     """Executa um algoritmo de busca e retorna o resultado."""
-    
+
     if nome_algoritmo not in ALGORITMOS:
         return Resultado(
             algoritmo=nome_algoritmo,
             instancia=nome_instancia,
             sucesso=False,
-            mensagem_erro=f"Algoritmo '{nome_algoritmo}' não encontrado"
+            mensagem_erro=f"Algoritmo '{nome_algoritmo}' não encontrado",
         )
 
     algoritmo = ALGORITMOS[nome_algoritmo]
+    viewer = _ContadorViewer()
 
-    viewer = BaseViewer()
+    sucesso = False
+    makespan: Optional[float] = None
+    profundidade = 0
+    mensagem_erro = ""
 
+    handler_antigo = _armar_alarme(timeout_segundos)
     inicio_cpu = time.process_time()
     tracemalloc.start()
-
     try:
         resultado = algoritmo(problema, graph_search=True, viewer=viewer)
-        sucesso = True
-        makespan = resultado.state.makespan if resultado else None
-        profundidade = len(resultado.path()) if resultado else 0
-
+        if resultado is not None:
+            sucesso = True
+            makespan = resultado.state.makespan
+            profundidade = len(resultado.path())
+    except TimeoutError as e:
+        mensagem_erro = str(e)
     except Exception as e:
-        sucesso = False
-        makespan = None
-        profundidade = 0
-        erro_msg = str(e)
-        print(f"  ERRO em {nome_algoritmo}: {erro_msg}")
+        mensagem_erro = str(e)
+        print(f"  ERRO em {nome_algoritmo}: {mensagem_erro}")
+    finally:
+        tracemalloc.stop()
+        tempo_cpu = time.process_time() - inicio_cpu
+        _desarmar_alarme(handler_antigo)
 
-    tempo_cpu = time.process_time() - inicio_cpu
-    current, peak = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
-
-    nos_expandidos = viewer.stats.get('expanded_nodes', 0)
-    nos_gerados = viewer.stats.get('generated_nodes', 0)
+    nos_expandidos = viewer.stats.get("expanded_nodes", 0)
+    nos_gerados = viewer.stats.get("generated_nodes", 0)
 
     if verbose:
-        print(f"  {nome_algoritmo}: makespan={makespan}, nós={nos_expandidos}, tempo={tempo_cpu:.3f}s")
+        status = f"makespan={makespan}" if sucesso else f"falhou ({mensagem_erro or 'sem solução'})"
+        print(f"  {nome_algoritmo}: {status}, nós={nos_expandidos}, tempo={tempo_cpu:.3f}s")
 
     return Resultado(
         algoritmo=nome_algoritmo,
@@ -115,30 +153,31 @@ def executar_algoritmo(
         nos_expandidos=nos_expandidos,
         profundidade=profundidade,
         nos_gerados=nos_gerados,
+        mensagem_erro=mensagem_erro,
     )
 
 
 def executar_comparacao(
     instancia: Instancia,
-    algoritmos: List[str] = None,
-    verbose: bool = False
+    algoritmos: Optional[List[str]] = None,
+    verbose: bool = False,
+    timeout_segundos: Optional[float] = None,
 ) -> List[Resultado]:
     """Executa comparação de algoritmos em uma instância."""
 
     if algoritmos is None:
         algoritmos = list(ALGORITMOS.keys())
 
-    problema = ProblemaManufatura(instancia)
     nome_instancia = instancia.nome
-
     resultados = []
 
     for alg in algoritmos:
         if verbose:
             print(f"  Executando {alg}...")
-
         problema = ProblemaManufatura(instancia)
-        resultado = executar_algoritmo(problema, alg, nome_instancia, verbose)
+        resultado = executar_algoritmo(
+            problema, alg, nome_instancia, verbose, timeout_segundos=timeout_segundos
+        )
         resultados.append(resultado)
 
     return resultados
@@ -185,54 +224,3 @@ def imprimir_resultados(resultados: List[Resultado]):
         print(f"\nMelhor makespan: {melhor.makespan:.2f} ({melhor.algoritmo})")
         print(f"Mais rápido: {min(sucesso, key=lambda r: r.tempo_cpu).algoritmo}")
         print(f"Menos nós: {min(sucesso, key=lambda r: r.nos_expandidos).algoritmo}")
-
-
-def mostrar_tabela(resultados: List[Dict]):
-    """Exibe tabela formatada."""
-    print("\n" + "="*80)
-    print("RESULTADOS DOS ALGORITMOS DE BUSCA")
-    print("="*80)
-
-    print("\n| Algoritmo | Instância  | Sucesso | Makespan | Tempo (s) | Nós Exp. | Prof. |")
-    print("|---------|----------|--------|---------|----------|---------|-------|------|")
-
-    for r in resultados:
-        makespan_str = f"{r['makespan']:.1f}" if r['makespan'] else "N/A"
-        print(f"| {r['algoritmo']:^7} | {r['instancia']:^8} | "
-              f"{'✓' if r['sucesso'] else '✗':^6} | {makespan_str:^7} | "
-              f"{r['tempo_cpu']:9.3f} | {r['nos_expandidos']:6} | {r['profundidade']:4} |")
-
-
-def mostrar_estatisticas(resultados: List[Dict]):
-    """Exibe estatísticas resumidas."""
-    sucessos = [r for r in resultados if r['sucesso']]
-
-    if not sucessos:
-        print("\nNenhum algoritmo obteve sucesso!")
-        return
-
-    print("\n" + "-"*40)
-    print("ESTATÍSTICAS")
-    print("-"*40)
-
-    by_alg = {}
-    for r in sucessos:
-        alg = r['algoritmo']
-        if alg not in by_alg:
-            by_alg[alg] = []
-        by_alg[alg].append(r)
-
-    print("\nPor Algoritmo:")
-    for alg, regs in by_alg.items():
-        makespans = [r['makespan'] for r in regs if r['makespan']]
-        tempos = [r['tempo_cpu'] for r in regs]
-
-        if makespans:
-            print(f"  {alg}: makespan médio={sum(makespans)/len(makespans):.1f}, "
-                  f"tempo total={sum(tempos):.2f}s")
-
-    melhor_makespan = min(sucessos, key=lambda r: r['makespan'] or float('inf'))
-    mais_rapido = min(sucessos, key=lambda r: r['tempo_cpu'])
-
-    print(f"\nMelhor makespan: {melhor_makespan['makespan']} ({melhor_makespan['algoritmo']})")
-    print(f"Mais rápido: {mais_rapido['tempo_cpu']:.3f}s ({mais_rapido['algoritmo']})")

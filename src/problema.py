@@ -4,7 +4,7 @@ Modelagem como Flexible Job Shop Scheduling Problem (FJSSP).
 """
 import json
 from dataclasses import dataclass, field
-from typing import Tuple, List, Dict, Optional, Any
+from typing import Tuple, List, Dict
 from simpleai.search import SearchProblem
 
 
@@ -43,6 +43,8 @@ class Instancia:
 
     def tempo_transporte(self, de: str, para: str) -> float:
         """Retorna o tempo de transporte entre dois recursos."""
+        if de == para:
+            return 0.0
         return self.tempos_transporte.get(de, {}).get(para, 1)
 
 
@@ -51,12 +53,16 @@ class Estado:
     """
     Representa um estado do problema de busca.
     
-    - medicoes: tuple de alocações (item_id, tarefa_idx, recurso_id)
+    - medicoes: sequência de alocações (item_id, tarefa_idx, recurso_id)
     - ocupacao: dict {recurso: tempo_livre}
+    - conclusoes: dict {(item_id, tarefa_idx): tempo_fim}
+    - recursos_tarefas: dict {(item_id, tarefa_idx): recurso_id}
     - makespan: tempo total decorrido
     """
     medicoes: Tuple = field(default_factory=tuple)
     ocupacao: Dict[str, float] = field(default_factory=dict)
+    conclusoes: Dict[Tuple[int, int], float] = field(default_factory=dict)
+    recursos_tarefas: Dict[Tuple[int, int], str] = field(default_factory=dict)
     makespan: float = 0.0
 
     def __hash__(self):
@@ -78,35 +84,70 @@ class ProblemaManufatura(SearchProblem):
 
     def __init__(self, instancia: Instancia):
         self.instancia = instancia
+
+        recursos = instancia.todos_recursos
+        self._recursos = recursos
+
+        self._capacidades_por_recurso: Dict[str, set] = {}
+        for robo in instancia.robos:
+            self._capacidades_por_recurso[robo["id"]] = set(robo.get("capacidades", []))
+        for estacao in instancia.estacoes:
+            self._capacidades_por_recurso[estacao["id"]] = set(estacao.get("capacidades", []))
+
+        self._itens_tarefas: Dict[int, List[str]] = {
+            item["id"]: item["tarefas"] for item in instancia.itens
+        }
+
+        todas_tarefas = set()
+        for tarefas in self._itens_tarefas.values():
+            todas_tarefas.update(tarefas)
+
+        self._recursos_por_tarefa: Dict[str, List[str]] = {
+            t: [r for r in recursos if t in self._capacidades_por_recurso[r]]
+            for t in todas_tarefas
+        }
+
+        # Para cada tarefa, o menor tempo de execução possível. Transporte e
+        # contenção de recursos são ignorados aqui de propósito: isso mantém a
+        # heurística como limite inferior admissível do tempo restante.
+        self._h_tarefa: Dict[str, float] = {}
+        for tarefa in todas_tarefas:
+            melhor = float('inf')
+            for r in self._recursos_por_tarefa[tarefa]:
+                t_exec = instancia.tempo_execucao(tarefa, r)
+                if t_exec == float('inf'):
+                    continue
+                if t_exec < melhor:
+                    melhor = t_exec
+            self._h_tarefa[tarefa] = 0.0 if melhor == float('inf') else melhor
+
+        self._total_tarefas = instancia.n_itens * instancia.tarefas_por_item
+
         estado_inicial = Estado()
         super().__init__(initial_state=estado_inicial)
+
+    def _contagem_tarefas_feitas(self, estado: Estado) -> Dict[int, int]:
+        """Conta quantas tarefas já foram alocadas por item."""
+        contagem: Dict[int, int] = {}
+        for item_id, _, _ in estado.medicoes:
+            contagem[item_id] = contagem.get(item_id, 0) + 1
+        return contagem
 
     def actions(self, estado: Estado) -> List[Tuple[int, int, str]]:
         """
         Retorna todas as ações legais para o estado atual.
         Ação = (item_id, tarefa_idx, recurso_id)
         """
-        acoes = []
+        tarefas_feitas = self._contagem_tarefas_feitas(estado)
 
-        tarefas_feitas = {}
-        for item_id, tarefa_idx, _ in estado.medicoes:
-            if item_id not in tarefas_feitas:
-                tarefas_feitas[item_id] = 0
-            tarefas_feitas[item_id] += 1
-
-        for item in self.instancia.itens:
-            item_id = item["id"]
-            tarefas_item = item["tarefas"]
-
+        acoes: List[Tuple[int, int, str]] = []
+        for item_id, tarefas_item in self._itens_tarefas.items():
             idx = tarefas_feitas.get(item_id, 0)
             if idx >= len(tarefas_item):
                 continue
-
             tarefa = tarefas_item[idx]
-
-            for recurso in self.instancia.todos_recursos:
-                if self.instancia.pode_executar(tarefa, recurso):
-                    acoes.append((item_id, idx, recurso))
+            for recurso in self._recursos_por_tarefa.get(tarefa, ()):
+                acoes.append((item_id, idx, recurso))
 
         return acoes
 
@@ -114,27 +155,24 @@ class ProblemaManufatura(SearchProblem):
         """
         Aplica uma ação e retorna o novo estado.
         Action = (item_id, tarefa_idx, recurso_id)
+
+        O estado mantém a ordem de despacho em `medicoes`, pois a ordem em que
+        tarefas entram nos recursos afeta a ocupação e o makespan. Tarefas de
+        itens diferentes podem iniciar em paralelo quando usam recursos livres.
         """
         item_id, tarefa_idx, recurso_id = action
-        item = self.instancia.itens[item_id - 1]
-        tarefa = item["tarefas"][tarefa_idx]
+        tarefa = self._itens_tarefas[item_id][tarefa_idx]
 
         tempo_exec = self.instancia.tempo_execucao(tarefa, recurso_id)
 
-        tempo_inicio = estado.makespan
-        if recurso_id in estado.ocupacao:
-            tempo_inicio = max(tempo_inicio, estado.ocupacao[recurso_id])
+        tempo_inicio = estado.ocupacao.get(recurso_id, 0.0)
 
         if tarefa_idx > 0:
-            recurso_anterior = None
-            for m_item_id, m_tarefa_idx, m_recurso in estado.medicoes:
-                if m_item_id == item_id and m_tarefa_idx == tarefa_idx - 1:
-                    recurso_anterior = m_recurso
-                    break
-
-            if recurso_anterior:
-                tempo_transp = self.instancia.tempo_transporte(recurso_anterior, recurso_id)
-                tempo_inicio = max(tempo_inicio, estado.ocupacao.get(recurso_anterior, 0) + tempo_transp)
+            chave_anterior = (item_id, tarefa_idx - 1)
+            recurso_anterior = estado.recursos_tarefas[chave_anterior]
+            fim_anterior = estado.conclusoes[chave_anterior]
+            tempo_transp = self.instancia.tempo_transporte(recurso_anterior, recurso_id)
+            tempo_inicio = max(tempo_inicio, fim_anterior + tempo_transp)
 
         tempo_fim = tempo_inicio + tempo_exec
 
@@ -143,64 +181,55 @@ class ProblemaManufatura(SearchProblem):
 
         novo_makespan = max(estado.makespan, tempo_fim)
 
-        novo_estado = Estado(
-            medicoes=estado.medicoes + (action,),
-            ocupacao=nova_ocupacao,
-            makespan=novo_makespan
-        )
+        novas_medicoes = estado.medicoes + (action,)
+        novas_conclusoes = dict(estado.conclusoes)
+        novas_conclusoes[(item_id, tarefa_idx)] = tempo_fim
+        novos_recursos_tarefas = dict(estado.recursos_tarefas)
+        novos_recursos_tarefas[(item_id, tarefa_idx)] = recurso_id
 
-        return novo_estado
+        return Estado(
+            medicoes=novas_medicoes,
+            ocupacao=nova_ocupacao,
+            conclusoes=novas_conclusoes,
+            recursos_tarefas=novos_recursos_tarefas,
+            makespan=novo_makespan,
+        )
 
     def is_goal(self, estado: Estado) -> bool:
         """Verifica se o estado é um estado objetivo."""
-        total_tarefas = self.instancia.n_itens * self.instancia.tarefas_por_item
-        return len(estado.medicoes) == total_tarefas
+        return len(estado.medicoes) == self._total_tarefas
 
     def heuristic(self, estado: Estado) -> float:
         """
         Heurística MTBC (Menor Tempo de Conclusão Balanceado).
-        Estima o custo restante até o estado objetivo.
+        Para cada item, soma os menores tempos de execução das tarefas
+        pendentes a partir do instante em que o item já está pronto. Ignora
+        transportes futuros e contenção de recursos, portanto nunca supera o
+        tempo adicional real necessário para concluir o lote.
         """
-        tarefas_restantes = self.instancia.n_itens * self.instancia.tarefas_por_item - len(estado.medicoes)
-
-        if tarefas_restantes == 0:
+        if len(estado.medicoes) == self._total_tarefas:
             return 0.0
 
-        melhor_caso_tarefas = []
+        tarefas_feitas = self._contagem_tarefas_feitas(estado)
 
-        tarefas_feitas = {}
-        for item_id, tarefa_idx, _ in estado.medicoes:
-            if item_id not in tarefas_feitas:
-                tarefas_feitas[item_id] = []
-            tarefas_feitas[item_id].append(tarefa_idx)
+        menor_makespan_final = estado.makespan
+        for item_id, tarefas_item in self._itens_tarefas.items():
+            idx_atual = tarefas_feitas.get(item_id, 0)
+            if idx_atual >= len(tarefas_item):
+                continue
 
-        for item in self.instancia.itens:
-            item_id = item["id"]
-            tarefas_item = item["tarefas"]
+            if idx_atual == 0:
+                tempo_pronto_item = 0.0
+            else:
+                tempo_pronto_item = estado.conclusoes[(item_id, idx_atual - 1)]
 
-            idx_atual = tarefas_feitas.get(item_id, [-1])[-1] + 1 if item_id in tarefas_feitas else 0
-
-            tempo_item = 0.0
+            tempo_item = tempo_pronto_item
             for idx in range(idx_atual, len(tarefas_item)):
-                tarefa = tarefas_item[idx]
+                tempo_item += self._h_tarefa.get(tarefas_item[idx], 0.0)
+            if tempo_item > menor_makespan_final:
+                menor_makespan_final = tempo_item
 
-                melhor_tempo = float('inf')
-                for recurso in self.instancia.todos_recursos:
-                    if self.instancia.pode_executar(tarefa, recurso):
-                        tempo = self.instancia.tempo_execucao(tarefa, recurso)
-                        min_transp = min(
-                            self.instancia.tempo_transporte(de, recurso)
-                            for de in self.instancia.todos_recursos
-                        )
-                        melhor_tempo = min(melhor_tempo, tempo + min_transp)
-
-                tempo_item += melhor_tempo if melhor_tempo != float('inf') else 0
-
-            melhor_caso_tarefas.append(tempo_item)
-
-        estimativa = max(melhor_caso_tarefas) if melhor_caso_tarefas else 0
-
-        return estimativa
+        return max(0.0, menor_makespan_final - estado.makespan)
 
     def value(self, estado: Estado) -> float:
         """Retorna o valor do estado (makespan) para busca gulosa."""
