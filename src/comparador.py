@@ -26,6 +26,27 @@ from problema import ProblemaManufatura, Instancia
 from dashboard import ler_resultados, mostrar_tabela, mostrar_estatisticas  # noqa: F401
 
 
+class _ContadorViewer(BaseViewer):
+    """BaseViewer com contagem de nós expandidos e gerados.
+
+    O BaseViewer padrão do simpleai 0.8.3 só expõe max_fringe_size,
+    visited_nodes e iterations em stats. Esta subclasse intercepta
+    handle_expanded para alimentar duas métricas adicionais, alinhadas
+    com a contagem usada no exemplo da aula
+    (Exemplos-Aula-IA/Busca/exemplo_oito_rainhas.py).
+    """
+
+    def __init__(self):
+        super().__init__()
+        self.stats["expanded_nodes"] = 0
+        self.stats["generated_nodes"] = 0
+
+    def handle_expanded(self, nodes, successors):
+        super().handle_expanded(nodes, successors)
+        self.stats["expanded_nodes"] += len(nodes)
+        self.stats["generated_nodes"] += sum(len(s) for s in successors)
+
+
 @dataclass
 class Resultado:
     """Resultado de uma execução de algoritmo."""
@@ -90,7 +111,7 @@ def executar_algoritmo(
         )
 
     algoritmo = ALGORITMOS[nome_algoritmo]
-    viewer = BaseViewer()
+    viewer = _ContadorViewer()
 
     sucesso = False
     makespan: Optional[float] = None

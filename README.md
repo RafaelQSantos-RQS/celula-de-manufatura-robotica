@@ -47,12 +47,13 @@ O problema consiste em determinar a melhor alocação de tarefas para os robôs 
 
 Um estado é representado como:
 ```
-Estado = {TarefasAlocadas, AgendaRecursos, Makespan}
+Estado = {SequenciaAlocacoes, AgendaRecursos, ConclusoesPorItem, Makespan}
 ```
 
 onde:
-- TarefasAlocadas: conjunto de tarefas já atribuídas com tempos de início/término
-- AgendaRecursos: ocupação temporal de cada robô/estação
+- SequenciaAlocacoes: ordem de despacho das tarefas já atribuídas
+- AgendaRecursos: próximo tempo livre de cada robô/estação
+- ConclusoesPorItem: término de cada tarefa para respeitar precedência e transporte
 - Makespan: tempo total decorrido
 
 ### Estado Inicial
@@ -66,16 +67,18 @@ onde:
 
 ### Função de Custo
 ```
-Custo = max { tempo_termino(t) | t ∈ Tarefas }
+Custo do caminho = aumento incremental do makespan
 ```
+
+Ao final da busca, a soma dos custos de transição equivale ao makespan do lote.
 
 ### Heurística Proposta: MTBC (Menor Tempo de Conclusão Balanceado)
 
 ```
-h(s) = max_i ( sum_{t ∈ T_i^rest} min_{r ∈ R_t} [ T_exec(t,r) + T_transp_min(t,r) ] )
+h(s) = max(0, max_i(pronto_i + sum_{t ∈ T_i^rest} min_{r ∈ R_t} T_exec(t,r)) - makespan(s))
 ```
 
-A heurística estima o menor tempo possível para completar as tarefas restantes, considerando o melhor recurso para cada tarefa. É **admissível** porque usa tempos mínimos ideais.
+A heurística estima um limite inferior do tempo adicional necessário para completar o lote. Ela considera o menor tempo de execução possível de cada tarefa pendente e ignora contenção de recursos e transportes futuros; por isso é conservadora e **admissível**.
 
 ---
 
@@ -117,14 +120,14 @@ output/                  # Resultados exportados (gitignore)
 ### Instalar dependências
 
 ```bash
-uv add simpleai
+uv sync
 ```
 
 ---
 
 ## Uso
 
-A CLI unified todos os comandos. Use `python main.py --help` para ver todas opções.
+A CLI reúne todos os comandos. Use `uv run python main.py --help` para ver todas opções.
 
 ### Listar instâncias disponíveis
 
@@ -143,13 +146,13 @@ uv run python main.py run -i src/instances/instancia1.json -a BFS Gulosa -v
 ### Exportar resultados para CSV
 
 ```bash
-uv run python main.py exportar
+uv run python main.py exportar --dir src/instances/generated -t 30 -s output/resultados_modelagem_corrigida.csv
 ```
 
 ### Visualizar dashboard
 
 ```bash
-uv run python main.py dashboard output/resultados.csv
+uv run python main.py dashboard output/resultados_modelagem_corrigida.csv
 ```
 
 ### Ajuda
@@ -163,18 +166,13 @@ uv run python main.py run --help
 
 ## Resultados Esperados
 
-### Instância 1 (Mínima)
-- BFS/DFS: makespan ≈ 22
-- UCS/Gulosa/A*: makespan ≈ 20 (ótimo)
+Os resultados devem ser gerados a partir da CLI, pois dependem do timeout e da
+modelagem temporal vigente. Para a análise final, gere um CSV novo:
 
-### Instância 2 (Média)
-- Gulosa: makespan ≈ 35 (rápido)
-- A*: makespan ≈ 35 (mais lento, ótimo)
-- UCS/DFS: timeout
-
-### Instância 3 (Alta)
-- Gulosa: makespan ≈ 63 (recomendado)
-- Demais algoritmos: timeout muito provável
+```bash
+uv run python main.py exportar --dir src/instances/generated -t 30 -s output/resultados_modelagem_corrigida.csv
+uv run python main.py dashboard output/resultados_modelagem_corrigida.csv
+```
 
 ---
 
@@ -185,7 +183,10 @@ uv run python main.py run --help
 3. Tarefas não são interrompidas
 4. Sequência de operações de cada item é fixa
 5. Tempos de transporte constantes
-6. Falhas de recursos tratadas via reconfiguração
+6. Tarefas de itens diferentes podem executar em paralelo quando usam recursos livres
+7. A primeira tarefa de cada item não paga transporte de chegada
+8. Permanecer no mesmo recurso entre duas tarefas tem transporte zero
+9. Falhas de recursos tratadas via reconfiguração
 
 ---
 
