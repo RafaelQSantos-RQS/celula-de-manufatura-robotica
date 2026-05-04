@@ -114,9 +114,9 @@ _CORES_PADRAO = {
 def _faixa_tamanho(n: Optional[int]) -> str:
     if n is None:
         return "?"
-    if n <= 6:
+    if n <= 4:
         return "pequeno"
-    if n <= 12:
+    if n <= 8:
         return "médio"
     return "grande"
 

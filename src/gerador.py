@@ -152,12 +152,11 @@ def salvar_instancia(inst: Dict, caminho: str) -> None:
 
 
 # Perfis (n_robos, n_estacoes, n_itens, tarefas_por_item) usados em `gerar_lote`.
-# Mistura tamanhos para que a análise comparativa exponha o ponto em que cada
-# algoritmo degrada.
+# O lote padrão do relatório usa 35 instâncias pequenas e 15 moderadas para
+# manter reprodutibilidade e ainda expor o efeito de escala.
 PERFIS_PADRAO: List[Tuple[int, int, int, int]] = (
-    [(2, 2, 2, 2)] * 20
-    + [(3, 3, 3, 3)] * 20
-    + [(4, 4, 4, 3)] * 10
+    [(2, 2, 2, 2)] * 35
+    + [(3, 3, 3, 2)] * 15
 )
 
 

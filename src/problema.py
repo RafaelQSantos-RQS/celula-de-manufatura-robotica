@@ -22,10 +22,85 @@ class Instancia:
     tempos_execucao: Dict[str, Dict[str, float]]
     tempos_transporte: Dict[str, Dict[str, float]]
 
+    def __post_init__(self):
+        self._validar()
+
     @property
     def todos_recursos(self) -> List[str]:
         """Retorna todos os recursos (robôs + estações)."""
         return [r["id"] for r in self.robos] + [e["id"] for e in self.estacoes]
+
+    def _capacidades_por_recurso(self) -> Dict[str, set]:
+        capacidades: Dict[str, set] = {}
+        for robo in self.robos:
+            capacidades[robo["id"]] = set(robo.get("capacidades", []))
+        for estacao in self.estacoes:
+            capacidades[estacao["id"]] = set(estacao.get("capacidades", []))
+        return capacidades
+
+    def _validar(self) -> None:
+        """Valida contratos estruturais mínimos da instância."""
+        recursos = self.todos_recursos
+        recursos_set = set(recursos)
+        if len(recursos) != len(recursos_set):
+            raise ValueError("IDs de recursos duplicados na instância")
+
+        capacidades = self._capacidades_por_recurso()
+
+        chaves_exec = set(self.tempos_execucao)
+        if chaves_exec != recursos_set:
+            faltantes = sorted(recursos_set - chaves_exec)
+            desconhecidos = sorted(chaves_exec - recursos_set)
+            partes = []
+            if faltantes:
+                partes.append(f"faltando linhas de execução para {faltantes}")
+            if desconhecidos:
+                partes.append(f"recursos desconhecidos em tempos_execucao {desconhecidos}")
+            raise ValueError("; ".join(partes))
+
+        for recurso, tempos in self.tempos_execucao.items():
+            extras = sorted(set(tempos) - capacidades[recurso])
+            if extras:
+                raise ValueError(
+                    f"tempos_execucao de {recurso} contém tarefas fora das capacidades: {extras}"
+                )
+
+        chaves_transp = set(self.tempos_transporte)
+        if chaves_transp != recursos_set:
+            faltantes = sorted(recursos_set - chaves_transp)
+            desconhecidos = sorted(chaves_transp - recursos_set)
+            partes = []
+            if faltantes:
+                partes.append(f"faltando linhas de transporte para {faltantes}")
+            if desconhecidos:
+                partes.append(f"recursos desconhecidos em tempos_transporte {desconhecidos}")
+            raise ValueError("; ".join(partes))
+
+        for de in recursos:
+            destinos = set(self.tempos_transporte.get(de, {}))
+            desconhecidos = sorted(destinos - recursos_set)
+            if desconhecidos:
+                raise ValueError(
+                    f"tempos_transporte de {de} contém destinos desconhecidos: {desconhecidos}"
+                )
+            faltantes = sorted(r for r in recursos if r != de and r not in destinos)
+            if faltantes:
+                raise ValueError(
+                    f"tempos_transporte de {de} não define pares para: {faltantes}"
+                )
+
+        tarefas_por_recurso = {
+            tarefa: [r for r in recursos if tarefa in capacidades[r]]
+            for tarefa in {t for item in self.itens for t in item.get("tarefas", [])}
+        }
+        for tarefa, capazes in tarefas_por_recurso.items():
+            if not capazes:
+                raise ValueError(f"nenhum recurso executa a tarefa '{tarefa}'")
+            sem_tempo = [r for r in capazes if tarefa not in self.tempos_execucao[r]]
+            if sem_tempo:
+                raise ValueError(
+                    f"tarefa '{tarefa}' não tem tempo de execução em recursos capazes: {sem_tempo}"
+                )
 
     def pode_executar(self, tarefa: str, recurso: str) -> bool:
         """Verifica se um recurso pode executar uma tarefa."""
@@ -45,7 +120,12 @@ class Instancia:
         """Retorna o tempo de transporte entre dois recursos."""
         if de == para:
             return 0.0
-        return self.tempos_transporte.get(de, {}).get(para, 1)
+        try:
+            return self.tempos_transporte[de][para]
+        except KeyError as exc:
+            raise ValueError(
+                f"Tempo de transporte ausente entre recursos distintos: {de} -> {para}"
+            ) from exc
 
 
 @dataclass
@@ -230,10 +310,6 @@ class ProblemaManufatura(SearchProblem):
                 menor_makespan_final = tempo_item
 
         return max(0.0, menor_makespan_final - estado.makespan)
-
-    def value(self, estado: Estado) -> float:
-        """Retorna o valor do estado (makespan) para busca gulosa."""
-        return -estado.makespan
 
     def cost(self, state1: Estado, action, state2: Estado) -> float:
         """Custo da transição entre estados."""

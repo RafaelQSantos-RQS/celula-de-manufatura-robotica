@@ -1,0 +1,95 @@
+{
+  "estacoes": [
+    {
+      "capacidades": [
+        "pintura"
+      ],
+      "id": "E1",
+      "tipo": "pintura"
+    },
+    {
+      "capacidades": [
+        "inspecao"
+      ],
+      "id": "E2",
+      "tipo": "inspecao"
+    }
+  ],
+  "itens": [
+    {
+      "id": 1,
+      "tarefas": [
+        "teste",
+        "soldagem"
+      ]
+    },
+    {
+      "id": 2,
+      "tarefas": [
+        "inspecao",
+        "inspecao"
+      ]
+    }
+  ],
+  "n_estacoes": 2,
+  "n_itens": 2,
+  "n_robos": 2,
+  "nome": "Gerada seed=6024 r=2 e=2 i=2 t=2",
+  "robos": [
+    {
+      "capacidades": [
+        "usinagem",
+        "teste",
+        "inspecao"
+      ],
+      "id": "R1"
+    },
+    {
+      "capacidades": [
+        "inspecao",
+        "soldagem"
+      ],
+      "id": "R2"
+    }
+  ],
+  "tarefas_por_item": 2,
+  "tempos_execucao": {
+    "E1": {
+      "pintura": 4
+    },
+    "E2": {
+      "inspecao": 8
+    },
+    "R1": {
+      "inspecao": 7,
+      "teste": 4,
+      "usinagem": 5
+    },
+    "R2": {
+      "inspecao": 5,
+      "soldagem": 4
+    }
+  },
+  "tempos_transporte": {
+    "E1": {
+      "E2": 3,
+      "R1": 4,
+      "R2": 1
+    },
+    "E2": {
+      "E1": 3,
+      "R1": 3,
+      "R2": 1
+    },
+    "R1": {
+      "E1": 4,
+      "E2": 3,
+      "R2": 2
+    },
+    "R2": {
+      "E1": 4,
+      "E2": 4,
+      "R1": 4
+    }
+  }
+}

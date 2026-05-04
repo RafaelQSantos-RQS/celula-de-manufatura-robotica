@@ -1,0 +1,145 @@
+{
+  "estacoes": [
+    {
+      "capacidades": [
+        "calibragem"
+      ],
+      "id": "E1",
+      "tipo": "calibragem"
+    },
+    {
+      "capacidades": [
+        "pintura"
+      ],
+      "id": "E2",
+      "tipo": "pintura"
+    },
+    {
+      "capacidades": [
+        "teste"
+      ],
+      "id": "E3",
+      "tipo": "teste"
+    }
+  ],
+  "itens": [
+    {
+      "id": 1,
+      "tarefas": [
+        "teste",
+        "teste"
+      ]
+    },
+    {
+      "id": 2,
+      "tarefas": [
+        "teste",
+        "embalagem"
+      ]
+    },
+    {
+      "id": 3,
+      "tarefas": [
+        "usinagem",
+        "calibragem"
+      ]
+    }
+  ],
+  "n_estacoes": 3,
+  "n_itens": 3,
+  "n_robos": 3,
+  "nome": "Gerada seed=6046 r=3 e=3 i=3 t=2",
+  "robos": [
+    {
+      "capacidades": [
+        "inspecao",
+        "calibragem",
+        "teste"
+      ],
+      "id": "R1"
+    },
+    {
+      "capacidades": [
+        "embalagem",
+        "usinagem"
+      ],
+      "id": "R2"
+    },
+    {
+      "capacidades": [
+        "teste",
+        "calibragem"
+      ],
+      "id": "R3"
+    }
+  ],
+  "tarefas_por_item": 2,
+  "tempos_execucao": {
+    "E1": {
+      "calibragem": 5
+    },
+    "E2": {
+      "pintura": 4
+    },
+    "E3": {
+      "teste": 6
+    },
+    "R1": {
+      "calibragem": 7,
+      "inspecao": 4,
+      "teste": 8
+    },
+    "R2": {
+      "embalagem": 5,
+      "usinagem": 3
+    },
+    "R3": {
+      "calibragem": 6,
+      "teste": 5
+    }
+  },
+  "tempos_transporte": {
+    "E1": {
+      "E2": 3,
+      "E3": 1,
+      "R1": 4,
+      "R2": 4,
+      "R3": 4
+    },
+    "E2": {
+      "E1": 1,
+      "E3": 2,
+      "R1": 4,
+      "R2": 4,
+      "R3": 3
+    },
+    "E3": {
+      "E1": 4,
+      "E2": 3,
+      "R1": 4,
+      "R2": 3,
+      "R3": 4
+    },
+    "R1": {
+      "E1": 3,
+      "E2": 4,
+      "E3": 1,
+      "R2": 4,
+      "R3": 2
+    },
+    "R2": {
+      "E1": 4,
+      "E2": 2,
+      "E3": 2,
+      "R1": 1,
+      "R3": 1
+    },
+    "R3": {
+      "E1": 3,
+      "E2": 4,
+      "E3": 4,
+      "R1": 4,
+      "R2": 3
+    }
+  }
+}
