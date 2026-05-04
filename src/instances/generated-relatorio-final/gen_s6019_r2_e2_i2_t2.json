@@ -1,0 +1,93 @@
+{
+  "estacoes": [
+    {
+      "capacidades": [
+        "montagem"
+      ],
+      "id": "E1",
+      "tipo": "montagem"
+    },
+    {
+      "capacidades": [
+        "teste"
+      ],
+      "id": "E2",
+      "tipo": "teste"
+    }
+  ],
+  "itens": [
+    {
+      "id": 1,
+      "tarefas": [
+        "montagem",
+        "calibragem"
+      ]
+    },
+    {
+      "id": 2,
+      "tarefas": [
+        "teste",
+        "calibragem"
+      ]
+    }
+  ],
+  "n_estacoes": 2,
+  "n_itens": 2,
+  "n_robos": 2,
+  "nome": "Gerada seed=6019 r=2 e=2 i=2 t=2",
+  "robos": [
+    {
+      "capacidades": [
+        "teste",
+        "montagem"
+      ],
+      "id": "R1"
+    },
+    {
+      "capacidades": [
+        "montagem",
+        "calibragem"
+      ],
+      "id": "R2"
+    }
+  ],
+  "tarefas_por_item": 2,
+  "tempos_execucao": {
+    "E1": {
+      "montagem": 2
+    },
+    "E2": {
+      "teste": 7
+    },
+    "R1": {
+      "montagem": 2,
+      "teste": 8
+    },
+    "R2": {
+      "calibragem": 6,
+      "montagem": 6
+    }
+  },
+  "tempos_transporte": {
+    "E1": {
+      "E2": 1,
+      "R1": 1,
+      "R2": 1
+    },
+    "E2": {
+      "E1": 1,
+      "R1": 2,
+      "R2": 3
+    },
+    "R1": {
+      "E1": 4,
+      "E2": 2,
+      "R2": 4
+    },
+    "R2": {
+      "E1": 1,
+      "E2": 1,
+      "R1": 3
+    }
+  }
+}

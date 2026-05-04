@@ -87,6 +87,35 @@ class ProblemaManufaturaTest(unittest.TestCase):
 
         self.assertLessEqual(problema.heuristic(problema.initial_state), custo_otimo)
 
+    def test_instancia_invalida_sem_transporte_falha_no_carregamento(self):
+        dados = dict(
+            nome="transporte_incompleto",
+            n_robos=1,
+            n_estacoes=1,
+            n_itens=1,
+            tarefas_por_item=1,
+            robos=[{"id": "R1", "capacidades": ["a"]}],
+            estacoes=[{"id": "E1", "tipo": "apoio", "capacidades": []}],
+            itens=[{"id": 1, "tarefas": ["a"]}],
+            tempos_execucao={"R1": {"a": 5}, "E1": {}},
+            tempos_transporte={"R1": {}, "E1": {"R1": 2}},
+        )
+
+        with self.assertRaisesRegex(ValueError, "tempos_transporte de R1"):
+            Instancia(**dados)
+
+    def test_tres_instancias_manuais_tem_transporte_completo(self):
+        for nome in ("instancia1.json", "instancia2.json", "instancia3.json"):
+            instancia = carregar_instancia(str(ROOT / "src/instances" / nome))
+            recursos = instancia.todos_recursos
+
+            for de in recursos:
+                for para in recursos:
+                    if de == para:
+                        self.assertEqual(instancia.tempo_transporte(de, para), 0.0)
+                    else:
+                        self.assertIsInstance(instancia.tempo_transporte(de, para), (int, float))
+
     def test_instancia1_roda_todos_algoritmos(self):
         instancia = carregar_instancia(str(ROOT / "src/instances/instancia1.json"))
 

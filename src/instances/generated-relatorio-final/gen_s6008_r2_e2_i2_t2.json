@@ -1,0 +1,93 @@
+{
+  "estacoes": [
+    {
+      "capacidades": [
+        "inspecao"
+      ],
+      "id": "E1",
+      "tipo": "inspecao"
+    },
+    {
+      "capacidades": [
+        "soldagem"
+      ],
+      "id": "E2",
+      "tipo": "soldagem"
+    }
+  ],
+  "itens": [
+    {
+      "id": 1,
+      "tarefas": [
+        "usinagem",
+        "usinagem"
+      ]
+    },
+    {
+      "id": 2,
+      "tarefas": [
+        "soldagem",
+        "soldagem"
+      ]
+    }
+  ],
+  "n_estacoes": 2,
+  "n_itens": 2,
+  "n_robos": 2,
+  "nome": "Gerada seed=6008 r=2 e=2 i=2 t=2",
+  "robos": [
+    {
+      "capacidades": [
+        "usinagem",
+        "calibragem"
+      ],
+      "id": "R1"
+    },
+    {
+      "capacidades": [
+        "calibragem",
+        "embalagem"
+      ],
+      "id": "R2"
+    }
+  ],
+  "tarefas_por_item": 2,
+  "tempos_execucao": {
+    "E1": {
+      "inspecao": 8
+    },
+    "E2": {
+      "soldagem": 2
+    },
+    "R1": {
+      "calibragem": 5,
+      "usinagem": 4
+    },
+    "R2": {
+      "calibragem": 7,
+      "embalagem": 4
+    }
+  },
+  "tempos_transporte": {
+    "E1": {
+      "E2": 4,
+      "R1": 2,
+      "R2": 4
+    },
+    "E2": {
+      "E1": 3,
+      "R1": 4,
+      "R2": 2
+    },
+    "R1": {
+      "E1": 4,
+      "E2": 4,
+      "R2": 2
+    },
+    "R2": {
+      "E1": 2,
+      "E2": 3,
+      "R1": 2
+    }
+  }
+}

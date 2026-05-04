@@ -14,7 +14,7 @@ O problema consiste em determinar a melhor alocação de tarefas para os robôs 
 
 ---
 
-## modelagem do Problema
+## Modelagem do Problema
 
 ### PEAS
 
@@ -25,11 +25,11 @@ O problema consiste em determinar a melhor alocação de tarefas para os robôs 
 - Agilidade de Reconfiguração
 
 **Ambiente (Environment)**
-- Parcialmente Observável
-- Estocástico
-- Sequencial
-- Dinâmico
-- Contínuo
+- Totalmente conhecido no momento do planejamento
+- Determinístico
+- Sequencial nas decisões de despacho
+- Parcialmente paralelo na execução das tarefas
+- Discreto e estático durante cada rodada de busca
 
 **Atuadores (Actuators)**
 - Task Dispatcher (atribui sequências de operações)
@@ -146,13 +146,14 @@ uv run python main.py run -i src/instances/instancia1.json -a BFS Gulosa -v
 ### Exportar resultados para CSV
 
 ```bash
-uv run python main.py exportar --dir src/instances/generated -t 30 -s output/resultados_modelagem_corrigida.csv
+uv run python main.py gerar -n 50 --seed 6000 --destino src/instances/generated-relatorio-final
+uv run python main.py exportar --dir src/instances/generated-relatorio-final -t 30 -s output/resultados_relatorio_final.csv
 ```
 
 ### Visualizar dashboard
 
 ```bash
-uv run python main.py dashboard output/resultados_modelagem_corrigida.csv
+uv run python main.py dashboard output/resultados_relatorio_final.csv
 ```
 
 ### Ajuda
@@ -170,9 +171,14 @@ Os resultados devem ser gerados a partir da CLI, pois dependem do timeout e da
 modelagem temporal vigente. Para a análise final, gere um CSV novo:
 
 ```bash
-uv run python main.py exportar --dir src/instances/generated -t 30 -s output/resultados_modelagem_corrigida.csv
-uv run python main.py dashboard output/resultados_modelagem_corrigida.csv
+uv run python main.py gerar -n 50 --seed 6000 --destino src/instances/generated-relatorio-final
+uv run python main.py exportar --dir src/instances/generated-relatorio-final -t 30 -s output/resultados_relatorio_final.csv
+uv run python main.py dashboard output/resultados_relatorio_final.csv
 ```
+
+O lote final padrão tem 35 instâncias pequenas `(2,2,2,2)` e 15 moderadas
+`(3,3,3,2)`. O arquivo `output/resultados_relatorio_final.csv` deve conter
+250 execuções, ou 251 linhas contando o cabeçalho.
 
 ---
 
@@ -186,7 +192,8 @@ uv run python main.py dashboard output/resultados_modelagem_corrigida.csv
 6. Tarefas de itens diferentes podem executar em paralelo quando usam recursos livres
 7. A primeira tarefa de cada item não paga transporte de chegada
 8. Permanecer no mesmo recurso entre duas tarefas tem transporte zero
-9. Falhas de recursos tratadas via reconfiguração
+9. Todo par de recursos distintos precisa ter tempo de transporte explícito
+10. Falhas de recursos tratadas via reconfiguração
 
 ---
 
